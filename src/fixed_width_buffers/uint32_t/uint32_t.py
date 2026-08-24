@@ -1,0 +1,419 @@
+from typing import Self
+
+import numpy as np
+
+from src.safer_data_type.safer_data_type import SaferDataType
+from src.safer_byte_array.safer_byte_array import SaferByteArray
+
+class uint32_t(SaferDataType):
+    __slots__ = ("_hardened_byte_array", "check_for_cast_truncation", "check_for_arithmetic_out_of_bounds", "buffer_protocol_enabled")
+    
+    _hardened_byte_array: SaferByteArray # not safe for direct ref, needs object.__getattribute__
+
+    check_for_cast_truncation: bool # check whether casting an integer (vanilla or hardened) will force truncation.
+    check_for_arithmetic_out_of_bounds: bool # check whether an operation could result in an integer overflow or underflow.
+    buffer_protocol_enabled: bool 
+
+    NUM_OF_BYTES = 4 # safe for direct ref since its a vanilla value type
+    NP_DATA_TYPE = np.uint32 # not safe for direct ref, needs object.__getattribute__
+
+    def __init__(
+        self,
+        val: int | None = None,
+
+        check_for_cast_truncation: bool = True,
+        check_for_arithmetic_out_of_bounds: bool = True,
+        buffer_protocol_enabled: bool = False
+        ): 
+        self.check_for_cast_truncation = check_for_cast_truncation
+        self.check_for_arithmetic_out_of_bounds = check_for_arithmetic_out_of_bounds
+        self.buffer_protocol_enabled = buffer_protocol_enabled
+
+        hardened_byte_array = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
+        object.__setattr__(self, "_hardened_byte_array", hardened_byte_array)
+
+        # TODO implement convertion of an arbitrary val to bytearray representation of the given fixed integer width.
+        if val:
+            if check_for_cast_truncation:
+                pass
+            else:
+                pass
+
+    def __buffer__(self, flags: int) -> memoryview: return memoryview(object.__getattribute__(self, "_hardened_byte_array"))
+
+    def __release_buffer__(self, view: memoryview) -> None: view.release()
+
+    def __add__(self, other: Self) -> Self:
+        NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+
+        # correctness check
+        if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
+            diff_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
+            diff_np = np.frombuffer(object.__getattribute__(diff_instance, "_hardened_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+
+            np.subtract(np.iinfo(NP_DATA_TYPE).max, other_np, out=diff_np)
+            
+            # should return a numpy array with length=1 containing a boolean
+            if np.greater(base_np, diff_np)[0]: raise Exception("integer-overflow") # TODO replace with more precise exception
+
+        new_instance = type(self)() # constructor compatible with the Self type
+        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+        # misc operations assuming already correct up to this point
+        if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds: 
+            object.__setattr__(new_instance, "check_for_arithmetic_out_of_bounds", True) # at least one of the arguments checks for overflow, so ensure the produced instance does as well.
+
+        new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
+
+        np.add(base_np, other_np, out=new_np)
+
+        return new_instance
+
+    def __sub__(self, other: Self) -> Self:
+        NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+
+        if (self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds) and np.less(base_np, other_np)[0]: raise Exception("integer-underflow") # TODO replace with more precise exception
+
+        new_instance = type(self)() # constructor compatible with the Self type
+        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+        if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds: object.__setattr__(new_instance, "check_for_arithmetic_out_of_bounds", True) # at least one of the arguments checks for overflow, so ensure the produced instance does as well.
+
+        new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
+
+        np.subtract(base_np, other_np, out=new_np)
+
+        return new_instance
+
+    def __mul__(self, other: Self) -> Self:
+        NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+
+        constructor = type(self)
+
+        # multiply by 0 on either side should return the already zeroed new instance directly
+        if np.equal(base_np, 0)[0] or np.equal(other_np, 0)[0]: 
+            new_instance = constructor() # constructor compatible with the Self type
+            new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+            return new_instance
+
+        if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
+            max_safe_term_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
+            max_safe_term_np = np.frombuffer(object.__getattribute__(max_safe_term_instance, "_hardened_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+
+            # separate out the comparison to minimize multiple hits to the ALU given arbitrary word sizes.
+            larger_of_two: int = 0 if np.greater(base_np, other_np) else 1 
+
+            # Can assume that 0 and 1 will fit all word sizes for systems since you can't go lower than 1 bit.
+            larger_of_two_np = base_np if larger_of_two == 0 else other_np
+            smaller_of_two_np = base_np if larger_of_two != 0 else other_np
+
+            np.divide(np.iinfo(NP_DATA_TYPE).max, larger_of_two_np, out=max_safe_term_np)
+
+            # should return a numpy array with length=1 containing a boolean
+            if np.greater(smaller_of_two_np, max_safe_term_np)[0]: raise Exception("integer-overlow") # TODO replace with more precise exception
+
+        new_instance = constructor() # constructor compatible with the Self type
+        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+        new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
+
+        np.multiply(base_np, other_np, out=new_np)
+
+        return new_instance
+
+    def __floordiv__(self, other: Self) -> Self:
+        NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+
+        # Dividing any numerator by 0 should always throw 
+        if np.equal(other_np, 0)[0]: raise Exception("divide-by-zero") # TODO replace with better exception
+
+        constructor = type(self)
+
+        # Dividing 0 by any denominator, or a denominator larger than a numerator, should return the already zeroed 
+        # new instance directly since it is floor division on a non-float.
+        if np.equal(base_np, 0)[0] or np.greater(other_np, base_np): 
+            new_instance = constructor() # constructor compatible with the Self type
+            new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+            return new_instance
+    
+        new_instance = constructor() # constructor compatible with the Self type
+        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+        new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
+
+        np.floor_divide(base_np, other_np, out=new_np)
+
+        return new_instance
+
+    def __truediv__(self, other: Self) -> Self: raise Exception("dunder-forbidden")
+
+    def __mod__(self, other: Self) -> Self:
+        NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
+
+        # Modulo of 0 should always throw 
+        if np.equal(other_np, 0)[0]: raise Exception("modulo-by-zero")
+
+        constructor = type(self)
+
+        # Modulo on 0, should return an already zeroed new instance.
+        if np.equal(base_np, 0)[0]: return constructor() 
+
+        # Modulo on a value smaller than the applied modulo should return a copy of the base value, since that matches the applied modulo.
+        if np.greater(other_np, base_np): return self.deepcopy()
+
+        new_instance = constructor() 
+        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+
+        new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
+
+        np.mod(base_np, other_np, out=new_np)
+
+        return new_instance
+
+    def __divmod__(self, other: Self) -> tuple[Self, Self]:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+
+        # Division/Modulo of 0 should always throw 
+        if np.equal(other_np, 0)[0]: raise Exception("modulo-by-zero")
+
+        constructor = type(self)
+
+        # Division/Modulo on 0, should return an already zeroed new instance.
+        if np.equal(base_np, 0)[0]: 
+            division_outcome_instance = constructor()
+            modulo_outcome_instance = constructor()
+
+            return (division_outcome_instance, modulo_outcome_instance)
+
+        # Division or Modulo on a value smaller than the applied modulo should return a copy of the base value, since that matches the applied modulo.
+        if np.greater(other_np, base_np): 
+            division_outcome_instance = constructor()
+            modulo_outcome_instance = self.deepcopy()
+
+            return (division_outcome_instance, modulo_outcome_instance)
+
+        division_outcome_instance = constructor() 
+        division_outcome_ba: bytearray = object.__getattribute__(division_outcome_instance, "_hardened_byte_array")
+        division_outcome_np = np.frombuffer(division_outcome_ba, dtype=np_data_type)
+
+        modulo_outcome_instance = constructor()
+        modulo_outcome_ba: bytearray = object.__getattribute__(modulo_outcome_instance, "_hardened_byte_array")
+        modulo_outcome_np = np.frombuffer(modulo_outcome_ba, dtype=np_data_type)
+
+        outcome_tuple = (division_outcome_np, modulo_outcome_np)
+
+        np.divmod(base_np, other_np, out=outcome_tuple)
+
+        return (division_outcome_instance, modulo_outcome_instance)
+
+    def __pow__(self, exponent: Self, modulo: Self | None = None) -> Self:         
+        constructor = type(self)
+        safe_0: Self = constructor(val=0)
+        safe_1: Self = constructor(val=1)
+
+        # handle low hanging fruit for single bit scenarios separately to simplify the rest of the implementation.
+        if exponent == safe_0: return constructor(val=1)
+        if exponent == safe_1 or self == safe_1 or self == safe_0: return self.deepcopy()
+
+        safe_2: Self = constructor(val=2)
+
+        if modulo is None:
+            safe_total_exponentiation_exponent: Self = safe_1
+            safe_total_product: Self = self
+
+            try:
+                while safe_total_exponentiation_exponent < exponent:
+                    safe_local_exponentiation_exponent: Self = safe_1
+                    safe_local_product: Self = self
+
+                    while safe_local_exponentiation_exponent + safe_total_exponentiation_exponent < exponent:
+                        try:
+                            # just do the math directly, since the __mul__ implementation already checks and throws if the operation with given operands would result in an overflow.
+                            safe_new_exponentiation_exponent = safe_local_exponentiation_exponent * safe_2
+
+                            if safe_new_exponentiation_exponent + safe_total_exponentiation_exponent > exponent: break
+
+                            safe_local_exponentiation_exponent = safe_new_exponentiation_exponent
+                            safe_local_product = safe_local_product * safe_local_product
+                        except Exception as e: raise Exception("inner-pow-overflow") from e # TODO replace with better exception
+
+                    # when this point is reached, try to merge what was computed in the inner loop to the global communatively.
+                    safe_total_product = safe_total_product * safe_local_product
+                    safe_total_exponentiation_exponent = safe_total_exponentiation_exponent + safe_local_exponentiation_exponent
+            except Exception as e: raise Exception("pow-overflow") from e # TODO replace with better exception
+
+            return safe_total_product.deepcopy()
+        else:
+            try:
+                safe_result = safe_1
+                safe_base = self % modulo
+                safe_exponent = exponent
+
+                while safe_exponent > safe_0:
+                    if safe_exponent % safe_2 != safe_0: safe_result = (safe_result * safe_base) % modulo
+
+                    safe_base = (safe_base * safe_base) % modulo
+                    safe_exponent = safe_exponent // safe_2
+
+                return safe_result.deepcopy()
+            except Exception as e: raise Exception("powmod-overflow") from e # TODO replace with better exception
+
+
+    def __radd__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rsub__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rmul__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rfloordiv__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rtruediv__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rmod__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rdivmod__(self, other: Self) -> None: raise Exception("dunder-forbidden")
+
+    def __rpow__(self, x: Self, mod: Self | None = None) -> None: raise Exception("dunder-forbidden")
+    
+    def __and__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __or__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __xor__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __lshift__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __rshift__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __rand__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __ror__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __rxor__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __rlshift__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __rrshift__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __neg__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __pos__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __invert__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __trunc__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __ceil__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __floor__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __round__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __getnewargs__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __eq__(self, n: uint32_t) -> bool:
+        pass
+
+    def __ne__(self, n: uint32_t) -> bool:
+        pass
+
+    def __lt__(self, n: uint32_t) -> bool:
+        pass
+
+    def __le__(self, n: uint32_t) -> bool:
+        pass
+
+    def __gt__(self, n: uint32_t) -> bool:
+        pass
+
+    def __ge__(self, n: uint32_t) -> bool:
+        pass
+
+    def __str__(self, n: uint32_t) -> str:
+        pass
+
+    def __float__(self, n: uint32_t) -> float:
+        pass
+
+    def __int__(self, n: uint32_t) -> int:
+        pass
+
+    def __index__(self, n: Self) -> Self:
+        pass
+
+    def __abs__(self, n: uint32_t) -> uint32_t:
+        pass
+
+    def __hash__(self) -> int: raise Exception("dunder-forbidden") # TODO replace with more precise exception
+
+    def __bool__(self, n: Self) -> bool:
+        pass
+
+    def __getitem__(self, n: Self) -> Self:
+        """
+            Return the value of the given bit(s) at the supplied index, where the 
+            produced slice is of the same input type, and bits retain positional semantics
+        """
+        pass
+
+    def deepcopy(self, **kwargs) -> Self:
+        pass
+
+    def reset(self, **kwargs) -> None:
+        pass
