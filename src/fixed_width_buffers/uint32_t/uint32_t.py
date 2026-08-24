@@ -126,7 +126,7 @@ class uint32_t(SaferDataType):
             larger_of_two_np = base_np if larger_of_two == 0 else other_np
             smaller_of_two_np = base_np if larger_of_two != 0 else other_np
 
-            np.divide(np.iinfo(NP_DATA_TYPE).max, larger_of_two_np, out=max_safe_term_np)
+            np.floor_divide(np.iinfo(NP_DATA_TYPE).max, larger_of_two_np, out=max_safe_term_np)
 
             # should return a numpy array with length=1 containing a boolean
             if np.greater(smaller_of_two_np, max_safe_term_np)[0]: raise Exception("integer-overlow") # TODO replace with more precise exception
