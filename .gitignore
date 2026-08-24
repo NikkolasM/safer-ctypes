@@ -1,6 +1,7 @@
 # repo specific convention
 dist/
 .venv
+.vscode
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
