@@ -1,3 +1,7 @@
+from abc import abstractmethod, ABC
+from typing import Self
+from types import MethodType
+
 class HardenedValueType(ABC):
     """
         An abstract base class used to define types that should behave effectively as immutable. Though Python does not allow true total immutability,
@@ -36,7 +40,7 @@ class HardenedValueType(ABC):
         val = object.__getattribute__(self, name)
 
         not_a_valid_immutable = type(val) not in HardenedValueType._VALID_IMMUTABLE_TYPES
-        not_an_instance_method = type(val) is not types.MethodType
+        not_an_instance_method = type(val) is not MethodType
 
         if not_a_valid_immutable and not_an_instance_method: 
             try: 
