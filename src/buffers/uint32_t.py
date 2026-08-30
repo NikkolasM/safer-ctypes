@@ -402,8 +402,20 @@ class uint32_t(SaferDataType):
 
     def __hash__(self) -> int: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
-    def __bool__(self, n: Self) -> bool:
-        pass
+    def __bool__(self) -> bool:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+
+        bool_outcome_instance = type(self)() 
+        bool_outcome_ba: bytearray = object.__getattribute__(bool_outcome_instance, "_hardened_byte_array")
+        bool_outcome_np = np.frombuffer(bool_outcome_ba, dtype=np_data_type)
+
+        np.greater(base_np, 0, out=bool_outcome_np)
+
+        return bool_outcome_np[0]
 
     def __getitem__(self, n: Self) -> Self:
         """
