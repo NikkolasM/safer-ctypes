@@ -6,9 +6,9 @@ from src.core.safer_data_type import SaferDataType
 from src.core.safer_byte_array import SaferByteArray
 
 class uint32_t(SaferDataType):
-    __slots__ = ("_hardened_byte_array", "check_for_cast_truncation", "check_for_arithmetic_out_of_bounds", "buffer_protocol_enabled")
+    __slots__ = ("_safer_byte_array", "check_for_cast_truncation", "check_for_arithmetic_out_of_bounds", "buffer_protocol_enabled")
     
-    _hardened_byte_array: SaferByteArray # not safe for direct ref, needs object.__getattribute__
+    _safer_byte_array: SaferByteArray # not safe for direct ref, needs object.__getattribute__
 
     check_for_cast_truncation: bool # check whether casting an integer (vanilla or hardened) will force truncation.
     check_for_arithmetic_out_of_bounds: bool # check whether an operation could result in an integer overflow or underflow.
@@ -30,7 +30,7 @@ class uint32_t(SaferDataType):
         self.buffer_protocol_enabled = buffer_protocol_enabled
 
         hardened_byte_array = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
-        object.__setattr__(self, "_hardened_byte_array", hardened_byte_array)
+        object.__setattr__(self, "_safer_byte_array", hardened_byte_array)
 
         # TODO implement convertion of an arbitrary val to bytearray representation of the given fixed integer width.
         if val:
@@ -39,15 +39,15 @@ class uint32_t(SaferDataType):
             else:
                 pass
 
-    def __buffer__(self, flags: int) -> memoryview: return memoryview(object.__getattribute__(self, "_hardened_byte_array"))
+    def __buffer__(self, flags: int) -> memoryview: return memoryview(object.__getattribute__(self, "_safer_byte_array"))
 
     def __release_buffer__(self, view: memoryview) -> None: view.release()
 
     def __add__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
 
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
@@ -55,7 +55,7 @@ class uint32_t(SaferDataType):
         # correctness check
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
             diff_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
-            diff_np = np.frombuffer(object.__getattribute__(diff_instance, "_hardened_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+            diff_np = np.frombuffer(object.__getattribute__(diff_instance, "_safer_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
 
             np.subtract(np.iinfo(NP_DATA_TYPE).max, other_np, out=diff_np)
             
@@ -63,7 +63,7 @@ class uint32_t(SaferDataType):
             if np.greater(base_np, diff_np)[0]: raise Exception("integer-overflow") # TODO replace with more precise exception
 
         new_instance = type(self)() # constructor compatible with the Self type
-        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+        new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
         # misc operations assuming already correct up to this point
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds: 
@@ -78,8 +78,8 @@ class uint32_t(SaferDataType):
     def __sub__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
 
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
@@ -87,7 +87,7 @@ class uint32_t(SaferDataType):
         if (self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds) and np.less(base_np, other_np)[0]: raise Exception("integer-underflow") # TODO replace with more precise exception
 
         new_instance = type(self)() # constructor compatible with the Self type
-        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+        new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds: object.__setattr__(new_instance, "check_for_arithmetic_out_of_bounds", True) # at least one of the arguments checks for overflow, so ensure the produced instance does as well.
 
@@ -100,8 +100,8 @@ class uint32_t(SaferDataType):
     def __mul__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
     
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
@@ -111,13 +111,13 @@ class uint32_t(SaferDataType):
         # multiply by 0 on either side should return the already zeroed new instance directly
         if np.equal(base_np, 0)[0] or np.equal(other_np, 0)[0]: 
             new_instance = constructor() # constructor compatible with the Self type
-            new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+            new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
             return new_instance
 
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
             max_safe_term_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
-            max_safe_term_np = np.frombuffer(object.__getattribute__(max_safe_term_instance, "_hardened_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+            max_safe_term_np = np.frombuffer(object.__getattribute__(max_safe_term_instance, "_safer_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
 
             # separate out the comparison to minimize multiple hits to the ALU given arbitrary word sizes.
             larger_of_two: int = 0 if np.greater(base_np, other_np) else 1 
@@ -132,7 +132,7 @@ class uint32_t(SaferDataType):
             if np.greater(smaller_of_two_np, max_safe_term_np)[0]: raise Exception("integer-overlow") # TODO replace with more precise exception
 
         new_instance = constructor() # constructor compatible with the Self type
-        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+        new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
         new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
 
@@ -143,8 +143,8 @@ class uint32_t(SaferDataType):
     def __floordiv__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
 
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
@@ -158,12 +158,12 @@ class uint32_t(SaferDataType):
         # new instance directly since it is floor division on a non-float.
         if np.equal(base_np, 0)[0] or np.greater(other_np, base_np): 
             new_instance = constructor() # constructor compatible with the Self type
-            new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+            new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
             return new_instance
     
         new_instance = constructor() # constructor compatible with the Self type
-        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+        new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
         new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
 
@@ -176,8 +176,8 @@ class uint32_t(SaferDataType):
     def __mod__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
 
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
@@ -194,7 +194,7 @@ class uint32_t(SaferDataType):
         if np.greater(other_np, base_np): return self.deepcopy()
 
         new_instance = constructor() 
-        new_ba: bytearray = object.__getattribute__(new_instance, "_hardened_byte_array")
+        new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
 
         new_np = np.frombuffer(new_ba, dtype=NP_DATA_TYPE)
 
@@ -205,8 +205,8 @@ class uint32_t(SaferDataType):
     def __divmod__(self, other: Self) -> tuple[Self, Self]:
         np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
 
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
-        other_ba: bytearray = object.__getattribute__(other, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
         other_np = np.frombuffer(other_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
@@ -231,11 +231,11 @@ class uint32_t(SaferDataType):
             return (division_outcome_instance, modulo_outcome_instance)
 
         division_outcome_instance = constructor() 
-        division_outcome_ba: bytearray = object.__getattribute__(division_outcome_instance, "_hardened_byte_array")
+        division_outcome_ba: bytearray = object.__getattribute__(division_outcome_instance, "_safer_byte_array")
         division_outcome_np = np.frombuffer(division_outcome_ba, dtype=np_data_type)
 
         modulo_outcome_instance = constructor()
-        modulo_outcome_ba: bytearray = object.__getattribute__(modulo_outcome_instance, "_hardened_byte_array")
+        modulo_outcome_ba: bytearray = object.__getattribute__(modulo_outcome_instance, "_safer_byte_array")
         modulo_outcome_np = np.frombuffer(modulo_outcome_ba, dtype=np_data_type)
 
         outcome_tuple = (division_outcome_np, modulo_outcome_np)
@@ -296,7 +296,6 @@ class uint32_t(SaferDataType):
                 return safe_result.deepcopy()
             except Exception as e: raise Exception("powmod-overflow") from e # TODO replace with better exception
 
-
     def __radd__(self, other: Self) -> None: raise Exception("dunder-forbidden")
 
     def __rsub__(self, other: Self) -> None: raise Exception("dunder-forbidden")
@@ -313,41 +312,104 @@ class uint32_t(SaferDataType):
 
     def __rpow__(self, x: Self, mod: Self | None = None) -> None: raise Exception("dunder-forbidden")
     
-    def __and__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __and__(self, other: Self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
-    def __or__(self, n: uint32_t) -> uint32_t:
-        pass
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
 
-    def __xor__(self, n: uint32_t) -> uint32_t:
-        pass
+        and_outcome_instance = type(self)() 
+        and_outcome_ba: bytearray = object.__getattribute__(and_outcome_instance, "_safer_byte_array")
+        and_outcome_np = np.frombuffer(and_outcome_ba, dtype=np_data_type)
 
-    def __lshift__(self, n: uint32_t) -> uint32_t:
-        pass
+        np.bitwise_and(base_np, other_np, out=and_outcome_np)
 
-    def __rshift__(self, n: uint32_t) -> uint32_t:
-        pass
+        return and_outcome_instance
 
-    def __rand__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __or__(self, other: Self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
-    def __ror__(self, n: uint32_t) -> uint32_t:
-        pass
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
 
-    def __rxor__(self, n: uint32_t) -> uint32_t:
-        pass
+        or_outcome_instance = type(self)() 
+        or_outcome_ba: bytearray = object.__getattribute__(or_outcome_instance, "_safer_byte_array")
+        or_outcome_np = np.frombuffer(or_outcome_ba, dtype=np_data_type)
 
-    def __rlshift__(self, n: uint32_t) -> uint32_t:
-        pass
+        np.bitwise_or(base_np, other_np, out=or_outcome_np)
 
-    def __rrshift__(self, n: uint32_t) -> uint32_t:
-        pass
+        return or_outcome_instance
 
-    def __neg__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __xor__(self, other: Self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
-    def __pos__(self, n: uint32_t) -> uint32_t:
-        pass
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        xor_outcome_instance = type(self)() 
+        xor_outcome_ba: bytearray = object.__getattribute__(xor_outcome_instance, "_safer_byte_array")
+        xor_outcome_np = np.frombuffer(xor_outcome_ba, dtype=np_data_type)
+
+        np.bitwise_xor(base_np, other_np, out=xor_outcome_np)
+
+        return xor_outcome_instance
+
+    def __lshift__(self, other: Self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        lshift_outcome_instance = type(self)() 
+        lshift_outcome_ba: bytearray = object.__getattribute__(lshift_outcome_instance, "_safer_byte_array")
+        lshift_outcome_np = np.frombuffer(lshift_outcome_ba, dtype=np_data_type)
+
+        np.bitwise_left_shift(base_np, other_np, out=lshift_outcome_np)
+
+        return lshift_outcome_instance
+
+    def __rshift__(self, other: Self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        rshift_outcome_instance = type(self)() 
+        rshift_outcome_ba: bytearray = object.__getattribute__(rshift_outcome_instance, "_safer_byte_array")
+        rshift_outcome_np = np.frombuffer(rshift_outcome_ba, dtype=np_data_type)
+
+        np.bitwise_right_shift(base_np, other_np, out=rshift_outcome_np)
+
+        return rshift_outcome_instance
+
+    def __rand__(self, other: Self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __ror__(self, other: Self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __rxor__(self, other: Self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __rlshift__(self, other: Self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __rrshift__(self, other: Self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __neg__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __pos__(self) -> Self: return self
 
     def __invert__(self, n: uint32_t) -> uint32_t:
         pass
@@ -405,12 +467,12 @@ class uint32_t(SaferDataType):
     def __bool__(self) -> bool:
         np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
     
-        base_ba: bytearray = object.__getattribute__(self, "_hardened_byte_array")
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
 
         base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
 
         bool_outcome_instance = type(self)() 
-        bool_outcome_ba: bytearray = object.__getattribute__(bool_outcome_instance, "_hardened_byte_array")
+        bool_outcome_ba: bytearray = object.__getattribute__(bool_outcome_instance, "_safer_byte_array")
         bool_outcome_np = np.frombuffer(bool_outcome_ba, dtype=np_data_type)
 
         np.greater(base_np, 0, out=bool_outcome_np)
