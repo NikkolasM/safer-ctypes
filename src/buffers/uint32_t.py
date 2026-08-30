@@ -2,8 +2,8 @@ from typing import Self
 
 import numpy as np
 
-from src.safer_data_type.safer_data_type import SaferDataType
-from src.safer_byte_array.safer_byte_array import SaferByteArray
+from src.core.safer_data_type import SaferDataType
+from src.core.safer_byte_array import SaferByteArray
 
 class uint32_t(SaferDataType):
     __slots__ = ("_hardened_byte_array", "check_for_cast_truncation", "check_for_arithmetic_out_of_bounds", "buffer_protocol_enabled")
@@ -171,7 +171,7 @@ class uint32_t(SaferDataType):
 
         return new_instance
 
-    def __truediv__(self, other: Self) -> Self: raise Exception("dunder-forbidden")
+    def __truediv__(self, other: Self) -> Self: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
     def __mod__(self, other: Self) -> Self:
         NP_DATA_TYPE = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
@@ -212,7 +212,7 @@ class uint32_t(SaferDataType):
         other_np = np.frombuffer(other_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
 
         # Division/Modulo of 0 should always throw 
-        if np.equal(other_np, 0)[0]: raise Exception("modulo-by-zero")
+        if np.equal(other_np, 0)[0]: raise Exception("modulo-by-zero") # TODO replace with more precise exception
 
         constructor = type(self)
 

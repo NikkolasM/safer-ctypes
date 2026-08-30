@@ -1,7 +1,7 @@
 import ctypes, sys
 from typing import Self
 
-from src.safer_data_type.safer_data_type import SaferDataType
+from src.core.safer_data_type import SaferDataType
 
 class SaferByteArray(SaferDataType):
     __slots__ = ("_ba")
