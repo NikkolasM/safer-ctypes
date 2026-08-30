@@ -411,20 +411,27 @@ class uint32_t(SaferDataType):
 
     def __pos__(self) -> Self: return self
 
-    def __invert__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __invert__(self) -> Self:
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
 
-    def __trunc__(self, n: uint32_t) -> uint32_t:
-        pass
+        not_outcome_instance = type(self)() 
+        not_outcome_ba: bytearray = object.__getattribute__(not_outcome_instance, "_safer_byte_array")
+        not_outcome_np = np.frombuffer(not_outcome_ba, dtype=np_data_type)
 
-    def __ceil__(self, n: uint32_t) -> uint32_t:
-        pass
+        np.bitwise_not(base_np, out=not_outcome_np)
 
-    def __floor__(self, n: uint32_t) -> uint32_t:
-        pass
+        return not_outcome_instance
 
-    def __round__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __trunc__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __ceil__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __floor__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
+
+    def __round__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
 
     def __getnewargs__(self, n: uint32_t) -> uint32_t:
         pass
