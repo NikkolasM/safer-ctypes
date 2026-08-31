@@ -6,13 +6,20 @@ from src.core.safer_data_type import SaferDataType
 from src.core.safer_byte_array import SaferByteArray
 
 class uint32_t(SaferDataType):
-    __slots__ = ("_safer_byte_array", "check_for_cast_truncation", "check_for_arithmetic_out_of_bounds", "buffer_protocol_enabled")
+    __slots__ = (
+        "_safer_byte_array",
+        "check_for_cast_truncation",
+        "check_for_arithmetic_out_of_bounds",
+        "buffer_protocol_enabled",
+        "castable_to_vanilla_enabled"
+        )
     
     _safer_byte_array: SaferByteArray # not safe for direct ref, needs object.__getattribute__
 
     check_for_cast_truncation: bool # check whether casting an integer (vanilla or hardened) will force truncation.
     check_for_arithmetic_out_of_bounds: bool # check whether an operation could result in an integer overflow or underflow.
     buffer_protocol_enabled: bool 
+    castable_to_vanilla_enabled: bool
 
     NUM_OF_BYTES = 4 # safe for direct ref since its a vanilla value type
     NP_DATA_TYPE = np.uint32 # not safe for direct ref, needs object.__getattribute__
@@ -23,11 +30,13 @@ class uint32_t(SaferDataType):
 
         check_for_cast_truncation: bool = True,
         check_for_arithmetic_out_of_bounds: bool = True,
-        buffer_protocol_enabled: bool = False
+        buffer_protocol_enabled: bool = False,
+        castable_to_vanilla_enabled: bool = False
         ): 
         self.check_for_cast_truncation = check_for_cast_truncation
         self.check_for_arithmetic_out_of_bounds = check_for_arithmetic_out_of_bounds
         self.buffer_protocol_enabled = buffer_protocol_enabled
+        self.castable_to_vanilla_enabled = castable_to_vanilla_enabled
 
         hardened_byte_array = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
         object.__setattr__(self, "_safer_byte_array", hardened_byte_array)
@@ -551,17 +560,25 @@ class uint32_t(SaferDataType):
 
     def __str__(self) -> str: raise Exception("dunder-forbidden")
 
-    def __float__(self, n: uint32_t) -> float:
+    def __float__(self) -> float:
+        castable_to_vanilla_enabled = object.__getattribute__(self, "castable_to_vanilla_enabled")
+
+        if not castable_to_vanilla_enabled: raise Exception("dunder-forbidden") # TODO replace with more precise exception
+
         pass
 
-    def __int__(self, n: uint32_t) -> int:
+    def __int__(self) -> int:
+        castable_to_vanilla_enabled = object.__getattribute__(self, "castable_to_vanilla_enabled")
+
+        if not castable_to_vanilla_enabled: raise Exception("dunder-forbidden") # TODO replace with more precise exception
+
         pass
 
     def __index__(self, n: Self) -> Self:
+        
         pass
 
-    def __abs__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __abs__(self) -> Self:  return self
 
     def __hash__(self) -> int: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
