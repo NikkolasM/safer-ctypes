@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Self, Any
 
 import numpy as np
 
@@ -433,29 +433,123 @@ class uint32_t(SaferDataType):
 
     def __round__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
 
-    def __getnewargs__(self, n: uint32_t) -> uint32_t:
-        pass
+    def __getnewargs__(self) -> None: raise Exception("dunder-forbidden") # TODO replace with better exception
 
-    def __eq__(self, n: uint32_t) -> bool:
-        pass
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
 
-    def __ne__(self, n: uint32_t) -> bool:
-        pass
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
 
-    def __lt__(self, n: uint32_t) -> bool:
-        pass
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
 
-    def __le__(self, n: uint32_t) -> bool:
-        pass
+        eq_outcome_instance = type(self)() 
+        eq_outcome_ba: bytearray = object.__getattribute__(eq_outcome_instance, "_safer_byte_array")
+        eq_outcome_np = np.frombuffer(eq_outcome_ba, dtype=np_data_type)
 
-    def __gt__(self, n: uint32_t) -> bool:
-        pass
+        np.equal(base_np, other_np, out=eq_outcome_np)
 
-    def __ge__(self, n: uint32_t) -> bool:
-        pass
+        return bool(eq_outcome_instance)
 
-    def __str__(self, n: uint32_t) -> str:
-        pass
+    def __ne__(self, other: object) -> bool: 
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
+
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        ne_outcome_instance = type(self)() 
+        ne_outcome_ba: bytearray = object.__getattribute__(ne_outcome_instance, "_safer_byte_array")
+        ne_outcome_np = np.frombuffer(ne_outcome_ba, dtype=np_data_type)
+
+        np.equal(base_np, other_np, out=ne_outcome_np)
+
+        return not bool(ne_outcome_instance)
+
+    def __lt__(self, other: Self) -> bool:
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
+
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        eq_outcome_instance = type(self)() 
+        eq_outcome_ba: bytearray = object.__getattribute__(eq_outcome_instance, "_safer_byte_array")
+        eq_outcome_np = np.frombuffer(eq_outcome_ba, dtype=np_data_type)
+
+        np.less(base_np, other_np, out=eq_outcome_np)
+
+        return bool(eq_outcome_instance)
+
+    def __le__(self, other: Self) -> bool:
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
+
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        eq_outcome_instance = type(self)() 
+        eq_outcome_ba: bytearray = object.__getattribute__(eq_outcome_instance, "_safer_byte_array")
+        eq_outcome_np = np.frombuffer(eq_outcome_ba, dtype=np_data_type)
+
+        np.less_equal(base_np, other_np, out=eq_outcome_np)
+
+        return bool(eq_outcome_instance)
+
+    def __gt__(self, other: Self) -> bool:
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
+
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        eq_outcome_instance = type(self)() 
+        eq_outcome_ba: bytearray = object.__getattribute__(eq_outcome_instance, "_safer_byte_array")
+        eq_outcome_np = np.frombuffer(eq_outcome_ba, dtype=np_data_type)
+
+        np.greater(base_np, other_np, out=eq_outcome_np)
+
+        return bool(eq_outcome_instance)
+
+    def __ge__(self, other: Self) -> bool:
+        if not isinstance(other, Self): raise Exception("incompatible-types-compared") # TODO replace with more precise exception
+
+        np_data_type = object.__getattribute__(self, "NP_DATA_TYPE") # since these types aren't a valid type for the ABC __getattribute__ check
+    
+        base_ba: bytearray = object.__getattribute__(self, "_safer_byte_array")
+        other_ba: bytearray = object.__getattribute__(other, "_safer_byte_array")
+
+        base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
+        other_np = np.frombuffer(other_ba, dtype=np_data_type)
+
+        eq_outcome_instance = type(self)() 
+        eq_outcome_ba: bytearray = object.__getattribute__(eq_outcome_instance, "_safer_byte_array")
+        eq_outcome_np = np.frombuffer(eq_outcome_ba, dtype=np_data_type)
+
+        np.greater_equal(base_np, other_np, out=eq_outcome_np)
+
+        return bool(eq_outcome_instance)
+
+    def __str__(self) -> str: raise Exception("dunder-forbidden")
 
     def __float__(self, n: uint32_t) -> float:
         pass
@@ -492,6 +586,9 @@ class uint32_t(SaferDataType):
             produced slice is of the same input type, and bits retain positional semantics
         """
         pass
+
+    # to prevent things like pickling
+    def __reduce__(self) -> str | tuple[Any, ...]: raise Exception("dunder-forbidden") # TODO replace with better exception
 
     def deepcopy(self, **kwargs) -> Self:
         pass
