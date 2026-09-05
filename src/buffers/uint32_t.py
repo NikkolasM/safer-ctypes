@@ -599,26 +599,31 @@ class uint32_t(SaferDataType):
 
         base_np = np.frombuffer(base_ba, dtype=np_data_type) # should return a length=1 numpy arr with the value in it
 
-        bool_outcome_instance = type(self)() 
-        bool_outcome_ba: bytearray = object.__getattribute__(bool_outcome_instance, "_safer_byte_array")
-        bool_outcome_np = np.frombuffer(bool_outcome_ba, dtype=np_data_type)
+        return np.greater(base_np, 0)[0]
 
-        np.greater(base_np, 0, out=bool_outcome_np)
-
-        return bool_outcome_np[0]
-
-    def __getitem__(self, n: Self) -> Self:
+    def __getitem__(self, position: Self) -> Self:
         """
-            Return the value of the given bit(s) at the supplied index, where the 
-            produced slice is of the same input type, and bits retain positional semantics
+            Return the value of the given bit retaining positional semantics
         """
-        pass
+        if not isinstance(position, Self): raise Exception("invalid-index") # TODO replace with better exception
+
+        constructor = type(self)
+
+        if position > constructor(val=31): raise Exception("index-too-large") # TODO replace with better exception
+
+        safe_1 = constructor(val=1)
+
+        applied_mask = (self & (safe_1 << position)) 
+
+        return safe_1.deepcopy() if applied_mask > safe_1 else constructor(val=0)
 
     # to prevent things like pickling
     def __reduce__(self) -> str | tuple[Any, ...]: raise Exception("dunder-forbidden") # TODO replace with better exception
 
     def deepcopy(self, **kwargs) -> Self:
+        # still need to implement
         pass
 
     def reset(self, **kwargs) -> None:
+        # still need to implement
         pass
