@@ -1,3 +1,4 @@
+import sys
 from typing import Self, Any
 
 import numpy as np
@@ -64,7 +65,7 @@ class uint32_t(SaferDataType):
         # correctness check
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
             diff_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
-            diff_np = np.frombuffer(object.__getattribute__(diff_instance, "_safer_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+            diff_np = np.frombuffer(object.__getattribute__(diff_instance, "_safer_byte_array"), dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
 
             np.subtract(np.iinfo(NP_DATA_TYPE).max, other_np, out=diff_np)
             
@@ -126,7 +127,7 @@ class uint32_t(SaferDataType):
 
         if self.check_for_arithmetic_out_of_bounds or other.check_for_arithmetic_out_of_bounds:
             max_safe_term_instance = SaferByteArray(num_of_bytes=self.NUM_OF_BYTES)
-            max_safe_term_np = np.frombuffer(object.__getattribute__(max_safe_term_instance, "_safer_byte_array"), dtype=np.uint32) # should return a length=1 numpy arr with the value in it
+            max_safe_term_np = np.frombuffer(object.__getattribute__(max_safe_term_instance, "_safer_byte_array"), dtype=NP_DATA_TYPE) # should return a length=1 numpy arr with the value in it
 
             # separate out the comparison to minimize multiple hits to the ALU given arbitrary word sizes.
             larger_of_two: int = 0 if np.greater(base_np, other_np) else 1 
@@ -138,7 +139,7 @@ class uint32_t(SaferDataType):
             np.floor_divide(np.iinfo(NP_DATA_TYPE).max, larger_of_two_np, out=max_safe_term_np)
 
             # should return a numpy array with length=1 containing a boolean
-            if np.greater(smaller_of_two_np, max_safe_term_np)[0]: raise Exception("integer-overlow") # TODO replace with more precise exception
+            if np.greater(smaller_of_two_np, max_safe_term_np)[0]: raise Exception("integer-overflow") # TODO replace with more precise exception
 
         new_instance = constructor() # constructor compatible with the Self type
         new_ba: bytearray = object.__getattribute__(new_instance, "_safer_byte_array")
@@ -256,10 +257,13 @@ class uint32_t(SaferDataType):
     def __pow__(self, exponent: Self, modulo: Self | None = None) -> Self:         
         constructor = type(self)
         safe_0: Self = constructor(val=0)
-        safe_1: Self = constructor(val=1)
 
         # handle low hanging fruit for single bit scenarios separately to simplify the rest of the implementation.
-        if exponent == safe_0: return constructor(val=1)
+        if modulo == safe_0: raise Exception ("modulo-by-zero") # TODO change to more precise exception
+
+        safe_1: Self = constructor(val=1)
+
+        if exponent == safe_0: return safe_1.deepcopy()
         if exponent == safe_1 or self == safe_1 or self == safe_0: return self.deepcopy()
 
         safe_2: Self = constructor(val=2)
@@ -565,20 +569,26 @@ class uint32_t(SaferDataType):
 
         if not castable_to_vanilla_enabled: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
-        pass
+        base_ba = object.__getattribute__(self, "_safer_byte_array")
+
+        int_form = int.from_bytes(base_ba, byteorder=sys.byteorder, signed=False)
+
+        return float(int_form)
 
     def __int__(self) -> int:
         castable_to_vanilla_enabled = object.__getattribute__(self, "castable_to_vanilla_enabled")
 
         if not castable_to_vanilla_enabled: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
-        pass
+        base_ba = object.__getattribute__(self, "_safer_byte_array")
 
-    def __index__(self, n: Self) -> Self:
-        
-        pass
+        int_form = int.from_bytes(base_ba, byteorder=sys.byteorder, signed=False)
 
-    def __abs__(self) -> Self:  return self
+        return int_form
+
+    def __index__(self, n: Self) -> Self: return self.deepcopy()
+
+    def __abs__(self) -> Self:  return self.deepcopy()
 
     def __hash__(self) -> int: raise Exception("dunder-forbidden") # TODO replace with more precise exception
 
